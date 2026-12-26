@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>B01 可换头面部美容仪 — 3D 产品交互与双端固件仿真器</title>
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    /* B01 隐藏式长方 LED 屏镜与快捷头切换微调 */
+    .led-bezel {
+      width: 156px;
+      height: 230px;
+      margin: 6px auto 10px;
+      border-radius: 14px;
+      background: #05070b;
+      border: 2px solid rgba(148, 163, 184, 0.28);
+      box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.9), 0 4px 16px rgba(0, 0, 0, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    #led-mirror {
+      width: 152px;
+      height: 226px;
+      display: block;
+    }
+    .b01-quick-pad {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .head-btn-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+      margin-bottom: 6px;
+    }
+    .head-btn-grid .btn.active {
+      background: rgba(59, 130, 246, 0.28);
+      border-color: #60a5fa;
+      color: #fff;
+    }
+    .fill-630 { background: linear-gradient(90deg, #dc2626, #f87171); }
+    .fill-850 { background: linear-gradient(90deg, #991b1b, #fb7185); }
+    .fill-415 { background: linear-gradient(90deg, #1d4ed8, #60a5fa); }
+    .fill-thm { background: linear-gradient(90deg, #d97706, #fbbf24); }
+    .fill-ems { background: linear-gradient(90deg, #0891b2, #38bdf8); }
+    .ch-thm { background: rgba(245, 158, 11, 0.16); color: #fbbf24; }
+    .ch-ems { background: rgba(56, 189, 248, 0.16); color: #38bdf8; }
+    .proto-box {
+      font-family: Consolas, monospace;
+      font-size: 11px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 6px;
+      padding: 6px 8px;
+      color: #93c5fd;
+      margin-top: 6px;
+      display: flex;
+      justify-content: space-between;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- 主 3D 视口 -->
+    <main id="viewport-wrap">
+      <canvas id="three-canvas"></canvas>
+
+      <!-- 左上角状态 HUD -->
+      <div class="hud-top-left">
+        <div class="brand-row">
+          <span class="brand-dot" id="hud-led-dot"></span>
+          <div>
+            <div class="brand-title">B01 可换头美容仪 <span class="ver-tag">V0.2</span></div>
+            <div class="brand-sub">主机 CMS79F726 + 护理头 CMS8S6990 单固件 3D 仿真</div>
+          </div>
+        </div>
+        <div class="hud-chips">
+          <span class="chip state-chip" id="hud-state">ST_SLEEP · 关机休眠</span>
+          <span class="chip" id="hud-clock">00:00:00</span>
+          <span class="chip speed-chip" id="hud-speed">1×</span>
+          <span class="chip" id="hud-bat">BAT 72%</span>
+          <span class="chip" id="hud-head">头1 · 42℃温热</span>
+        </div>
+        <div class="hud-hint" id="hud-hint">左键旋转 · 右键平移 · 滚轮缩放 · 点击机身按键操作（长按 S1 1.5s 开机）· 点击桌面备头换头 · 点击底座插拔充电</div>
+      </div>
+
+      <!-- 右上角隐藏式 LED 屏镜像 + 快捷双键 -->
+      <div class="hud-top-right">
+        <div class="tft-mirror-card" style="width: 192px;">
+          <div class="tft-mirror-head">
+            <span>L1~L6 正反驱屏</span>
+            <span class="tft-page-tag" id="hud-page">OFF</span>
+          </div>
+          <div class="led-bezel">
+            <canvas id="led-mirror" width="160" height="236"></canvas>
+          </div>
+          <div class="b01-quick-pad">
+            <button class="qbtn qbtn-power" data-key="s1" title="S1 开关机/启停键：长按1.5s开关机 / 短按启动或暂停">S1 启停</button>
+            <button class="qbtn" data-key="s2" title="S2 档位键：短按调1/2/3档(临显1s) / 长按1.5s归10分钟">S2 档位</button>
+            <button class="qbtn" id="btn-quick-skin" title="头2 EMS 贴肤模拟（未贴肤不升高压）">贴肤: 离肤</button>
+            <button class="qbtn qbtn-aging" id="btn-quick-factory" title="按住 3 秒模拟 S1+S2 组合键进/出产测">产测 3s</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 底部视角与硬件快捷条 -->
+      <div class="hud-bottom-bar">
+        <div class="bar-group">
+          <button class="bar-btn active" data-cam="overview">全景</button>
+          <button class="bar-btn" data-cam="screen">屏幕与按键</button>
+          <button class="bar-btn" data-cam="head_face">护理头正面</button>
+          <button class="bar-btn" data-cam="base_spares">底座与备头</button>
+        </div>
+        <div class="bar-sep"></div>
+        <div class="bar-group">
+          <button class="bar-btn" id="btn-toggle-dock" title="将主机插入/取出立式充电底座">放上底座充电</button>
+          <button class="bar-btn" id="btn-toggle-xray">透视外壳</button>
+          <button class="bar-btn active" id="btn-toggle-audio" title="开启/关闭网页蜂鸣器提示音">蜂鸣音: 开</button>
+        </div>
+        <div class="bar-sep"></div>
+        <button class="bar-btn" id="btn-toggle-panel">收起面板</button>
+      </div>
+
+      <!-- 长按进度条浮层 -->
+      <div id="hold-indicator" class="hold-indicator hidden">
+        <span id="hold-label">按住 S1...</span>
+        <div class="hold-track"><div id="hold-fill" class="hold-fill"></div></div>
+      </div>
+    </main>
+
+    <!-- 手机端底部 4×4 触控操作区（桌面端隐藏，手机端展开工程面板时自动收起） -->
+    <div id="mobile-dock" class="mobile-dock">
+      <button class="mbtn m-head active" data-mhead="1">头1 温热</button>
+      <button class="mbtn m-head" data-mhead="2">头2 EMS</button>
+      <button class="mbtn m-head" data-mhead="3">头3 制冷</button>
+      <button class="mbtn m-power" data-mkey="s1">S1 启停</button>
+
+      <button class="mbtn" id="m-btn-unlock">拔头/松动</button>
+      <button class="mbtn" id="m-btn-skin">贴肤: 离肤</button>
+      <button class="mbtn" data-mkey="s2">S2 档位</button>
+      <button class="mbtn m-amber" id="m-btn-factory">产测 3s</button>
+
+      <button class="mbtn m-cam active" data-mcam="overview">全景</button>
+      <button class="mbtn m-cam" data-mcam="screen">屏幕按键</button>
+      <button class="mbtn m-cam" data-mcam="head_face">头正面</button>
+      <button class="mbtn m-cam" data-mcam="base_spares">底座备头</button>
+
+      <button class="mbtn" id="m-btn-dock">放上底座</button>
+      <button class="mbtn" id="m-btn-xray">透视外壳</button>
+      <button class="mbtn active" id="m-btn-audio">蜂鸣音</button>
+      <button class="mbtn" id="m-btn-expand">展开面板</button>
+    </div>
+
+    <!-- 右侧工程仿真面板（手机端自动变为底部抽屉） -->
+    <aside id="side-panel">
+      <div class="mobile-panel-header">
+        <span>工程仿真面板</span>
+        <button class="btn sm" id="m-btn-collapse">收起</button>
+      </div>
+      <div class="panel-scroll">
+        <!-- 1. 护理头切换与异常注入 -->
+        <section class="card">
+          <div class="card-title">
+            <span>可换护理头 (CON1 识别)</span>
+            <span class="badge" id="panel-head-lock">已锁紧</span>
+          </div>
+          <div class="head-btn-grid">
+            <button class="btn sm active" data-head="1">头1 红+温热</button>
+            <button class="btn sm" data-head="2">头2 红+EMS</button>
+            <button class="btn sm" data-head="3">头3 蓝+制冷</button>
+          </div>
+          <div class="row gap-sm">
+            <button class="btn sm" id="btn-head-unlock" style="flex:1;" title="模拟卡扣未锁紧 / 工作中脱落 (报 E1)">松动/拔头 (E1)</button>
+            <button class="btn sm" id="btn-head-unknown" style="flex:1;" title="模拟插入未知/超功率头 (报 E2)">未知头 (E2)</button>
+          </div>
+          <div class="row gap-sm mt-6">
+            <button class="btn sm" id="btn-panel-skin" style="flex:1;">头2 贴肤检测: 离肤</button>
+            <button class="btn sm danger" id="btn-inject-fault" style="flex:1;" title="注入过温(E3)/防冻(E4)/EMS过压(E5)">注入温控/过压异常</button>
+          </div>
+          <div class="proto-box">
+            <span>单总线帧 (9600bps):</span>
+            <strong id="val-proto-hex">-- -- -- -- -- --</strong>
+          </div>
+        </section>
+
+        <!-- 2. 护理头输出实时遥测（光强 / NTC 温控 / EMS） -->
+        <section class="card">
+          <div class="card-title">
+            <span>护理头执行与闭环遥测</span>
+            <span class="mono-val" id="val-head-temp">25.0 ℃</span>
+          </div>
+          <div class="pwm-list">
+            <div class="pwm-row">
+              <span class="ch-tag ch-630">630 红</span>
+              <div class="pwm-bar"><div class="pwm-fill fill-630" id="pwm-bar-630"></div></div>
+              <span class="pwm-txt" id="pwm-txt-630">0%</span>
+            </div>
+            <div class="pwm-row">
+              <span class="ch-tag ch-940">850 IR</span>
+              <div class="pwm-bar"><div class="pwm-fill fill-850" id="pwm-bar-850"></div></div>
+              <span class="pwm-txt" id="pwm-txt-850">0%</span>
+            </div>
+            <div class="pwm-row">
+              <span class="ch-tag ch-460">415 蓝</span>
+              <div class="pwm-bar"><div class="pwm-fill fill-415" id="pwm-bar-415"></div></div>
+              <span class="pwm-txt" id="pwm-txt-415">0%</span>
+            </div>
+            <div class="pwm-row">
+              <span class="ch-tag ch-thm">温控</span>
+              <div class="pwm-bar"><div class="pwm-fill fill-thm" id="pwm-bar-thm"></div></div>
+              <span class="pwm-txt" id="pwm-txt-thm">0% · 25.0℃</span>
+            </div>
+            <div class="pwm-row">
+              <span class="ch-tag ch-ems">EMS</span>
+              <div class="pwm-bar"><div class="pwm-fill fill-ems" id="pwm-bar-ems"></div></div>
+              <span class="pwm-txt" id="pwm-txt-ems">0.0 mA · 0V</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. 虚拟时钟与加速倍率 -->
+        <section class="card">
+          <div class="card-title">
+            <span>虚拟时间引擎</span>
+            <span class="mono-val" id="panel-sim-time">00:00:00.0</span>
+          </div>
+          <div class="row gap-sm">
+            <button class="btn primary" id="btn-play-pause">暂停</button>
+            <button class="btn" id="btn-step-1s">+1s</button>
+            <button class="btn" id="btn-step-60s">+1m</button>
+            <button class="btn" id="btn-step-10m">+10m</button>
+            <button class="btn" id="btn-step-30d" title="模拟搁置 30 天测试电量自放与建基下修">+30天</button>
+          </div>
+          <div class="speed-presets">
+            <button class="spd-btn active" data-speed="1">1×</button>
+            <button class="spd-btn" data-speed="5">5×</button>
+            <button class="spd-btn" data-speed="10">10×</button>
+            <button class="spd-btn" data-speed="60">60×</button>
+            <button class="spd-btn" data-speed="300">300×</button>
+            <button class="spd-btn" data-speed="1000">1000×</button>
+          </div>
+          <label class="check-row">
+            <input type="checkbox" id="chk-real-key-hold" checked />
+            <span>按键长按与换档 1s 临显保持真实手感</span>
+          </label>
+        </section>
+
+        <!-- 4. 2S 7.4V 锂电池与 MK120 优化算法模型 -->
+        <section class="card">
+          <div class="card-title">
+            <span>2S 7.4V 电源模型 (MK120优化)</span>
+            <span class="badge" id="panel-chg-stage">未接电</span>
+          </div>
+          <div class="kv-grid">
+            <div class="kv"><span>固件显示电量</span><strong id="val-fw-pct">72%</strong></div>
+            <div class="kv"><span>电芯真实 SOC</span><strong id="val-true-soc">72.0%</strong></div>
+            <div class="kv"><span>2S 整组电压</span><strong id="val-vbat">7.91 V</strong></div>
+            <div class="kv"><span>单节滤波电压</span><strong id="val-vcell">3955 mV</strong></div>
+            <div class="kv"><span>当前充放电流</span><strong id="val-current">0 mA</strong></div>
+            <div class="kv"><span>LV-EN / CH-EN</span><strong id="val-gates">关 / 关</strong></div>
+          </div>
+          <div class="row gap-sm align-center mt-8">
+            <label class="small-lbl">设定电量</label>
+            <input type="range" id="bat-soc-slider" min="0" max="100" step="1" value="72" />
+            <span class="mono-val" id="bat-soc-val">72%</span>
+            <button class="btn sm" id="btn-apply-soc">应用</button>
+          </div>
+          <div class="row gap-sm mt-6">
+            <button class="btn sm" id="btn-infinite-bat" style="flex:1;">无限电量</button>
+            <button class="btn sm" id="btn-cold-reset" style="flex:1;">模拟断电冷重启</button>
+          </div>
+        </section>
+
+        <!-- 5. EEPROM 双槽记忆 -->
+        <section class="card">
+          <div class="card-title">
+            <span>EEPROM 双槽记忆 (128B)</span>
+            <span class="mono-val" id="val-nvm-slot">槽A · 0次</span>
+          </div>
+          <div class="kv-grid">
+            <div class="kv"><span>头1/2/3 记忆档</span><strong id="val-nvm-gears">1 / 1 / 1</strong></div>
+            <div class="kv"><span>已存电量</span><strong id="val-nvm-pct">无 (0xFF)</strong></div>
+          </div>
+          <div class="row gap-sm mt-6">
+            <button class="btn sm danger" id="btn-erase-nvm" style="flex:1;">清空 EEPROM (模拟全新出厂机)</button>
+          </div>
+        </section>
+
+        <!-- 6. 固件事件日志 -->
+        <section class="card">
+          <div class="card-title">
+            <span>固件事件日志</span>
+            <button class="btn xs" id="btn-clear-log">清空</button>
+          </div>
+          <div id="event-log" class="event-log"></div>
+        </section>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Three.js（本地离线秒开，缺失时自动回退 CDN） -->
+  <script src="src/three.min.js"
+          onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js';"></script>
+  <script src="src/firmware_core.js"></script>
+  <script src="src/led_screen.js"></script>
+  <script src="src/scene_3d.js"></script>
+  <script src="src/app.js"></script>
+</body>
+</html>
