@@ -1,0 +1,7 @@
+# 本地离线单文件包与启动脚本（不上传至 GitHub Pages）
+B01_3D仿真器_单文件版.html
+start_sim.bat
+
+# 系统临时文件
+Thumbs.db
+.DS_Store
