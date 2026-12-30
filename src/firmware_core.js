@@ -60,7 +60,7 @@
     STANDBY_TIMEOUT_SEC: 60,     // 待机 60s 自动关机
     FAULT_TIMEOUT_SEC: 15,       // 故障界面 15s 自动关机
     CHARGE_MAX_SEC: 18000,       // 充电总超时 5 小时
-    GEAR_DISP_MS: 1000,          // 换档数码管临显 1 秒
+    GEAR_DISP_MS: 2000,          // 换档数码管临显 2 秒
 
     // 2S 电池与 MK120 优化算法参数（对齐 config.h / svc_power.c）
     CELL_FULL_MV: 4150,
@@ -209,7 +209,7 @@
         idleS: 0,
         blinkPhase: 0,
         chgAnimStep: 0,
-        gearDispMs: 0,              // 换档临显 L1/L2/L3 剩余毫秒数（0~3000ms）
+        gearDispMs: 0,              // 换档临显 L1/L2/L3 剩余毫秒数（0~2000ms）
         lvEn: false,                // RB4 护理头 7.4V 总供电开关
         chEn: false,                // RA0 充电通路使能
         vibeRemMs: 0,               // 振动马达 M1 剩余时间（驱动 3D 机身微振）
@@ -533,7 +533,7 @@
           if (hid >= 1 && hid <= 3) this.eeprom.headGears[hid] = this.host.gear;
           this.host.gearDispMs = CONST.GEAR_DISP_MS;
           this._triggerFeedback(50, 45, 3100);
-          this.log(`待机短按 S2 换档 -> ${this.host.gear} 档（临显 L${this.host.gear} 1s，剩余时间保留）`, 'info');
+          this.log(`待机短按 S2 换档 -> ${this.host.gear} 档（临显 L${this.host.gear} 2s，剩余时间保留）`, 'info');
         } else if (key === 's2' && type === 'long') {
           this.host.workRemS = CONST.WORK_TIME_SEC;
           this.host.gearDispMs = 0;
@@ -556,7 +556,7 @@
           this.host.gearDispMs = CONST.GEAR_DISP_MS;
           this._sendHeadFrame(0x01, hid, this.host.gear);
           this._triggerFeedback(50, 45, 3100);
-          this.log(`工作中短按 S2 换档 -> ${this.host.gear} 档（临显 L${this.host.gear} 1s，时间继续累计）`, 'info');
+          this.log(`工作中短按 S2 换档 -> ${this.host.gear} 档（临显 L${this.host.gear} 2s，时间继续累计）`, 'info');
         } else if (key === 's2' && type === 'long') {
           this.host.workRemS = CONST.WORK_TIME_SEC;
           this.host.gearDispMs = 0;
@@ -679,7 +679,7 @@
       if (this.host.vibeRemMs > 0) this.host.vibeRemMs = Math.max(0, this.host.vibeRemMs - clampedDt);
       if (this.host.beepRemMs > 0) this.host.beepRemMs = Math.max(0, this.host.beepRemMs - clampedDt);
 
-      // 换档 3 秒临显倒计时（高倍速时仍保持可读性，按实时间或加速时间推进）
+      // 换档 2 秒临显倒计时（高倍速时仍保持可读性，按实时间或加速时间推进）
       if (this.host.gearDispMs > 0) {
         const dtGear = this.realKeyHold ? clampedDt : clampedDt * this.speed;
         this.host.gearDispMs = Math.max(0, this.host.gearDispMs - dtGear);
@@ -1109,7 +1109,7 @@
         if (p >= 75) snap.bar4A_G = true; // 第 3 格（顶格 4A 绿）
       }
 
-      // 数码管：换档 3 秒临显 L1/L2/L3，否则显示剩余时间（>60s 显分钟，<60s 切秒）
+      // 数码管：换档 2 秒临显 L1/L2/L3，否则显示剩余时间（>60s 显分钟，<60s 切秒）
       if (this.host.gearDispMs > 0) {
         snap.text = 'L' + String(this.host.gear);
         snap.pageTag += ' · GEAR';
