@@ -59,23 +59,23 @@
     WORK_TIME_SEC: 600,          // 10 分钟 = 600s
     STANDBY_TIMEOUT_SEC: 60,     // 待机 60s 自动关机
     FAULT_TIMEOUT_SEC: 15,       // 故障界面 15s 自动关机
-    CHARGE_MAX_SEC: 18000,       // 充电总超时 5 小时
+    CHARGE_MAX_SEC: 28800,       // 充电总超时 8 小时（适配 5000mAh 2S 电池）
     GEAR_DISP_MS: 2000,          // 换档数码管临显 2 秒
 
-    // 2S 电池与 MK120 优化算法参数（对齐 config.h / svc_power.c）
+    // 2S 电池（7.4V 5000mAh/37Wh）与 MK120 V1.1 优化算法参数
     CELL_FULL_MV: 4150,
     CELL_CHG_FULL_MIN_MV: 4000,
     CELL_ZERO_UNLOCK_MV: 3600,
     CELL_LOW_WARN_MV: 3350,
     CELL_SHUTDOWN_MV: 3200,
-    BATT_MAS_PER_PCT: 72000,     // 2000mAh 占位（72000 mA*s / 1%）
+    BATT_MAS_PER_PCT: 165600,    // 4600mAh 有效可用容量（165600 mA*s / 1%）
     CHG_CV_START_PCT: 80,
-    CHG_CC_SEC_PER_PCT: 85,
-    CHG_CV_SEC_PER_PCT: 180,
+    CHG_CC_SEC_PER_PCT: 150,
+    CHG_CV_SEC_PER_PCT: 300,
 
-    // 9 点分段线性 OCV 表（对齐 svc_power.c）
-    OCV_MV: [3300, 3500, 3600, 3700, 3800, 3900, 3970, 4080, 4150],
-    OCV_PCT: [0, 5, 14, 25, 40, 60, 75, 90, 100],
+    // 9 点分段线性 OCV 表（对齐 3.40V=0% .. 4.15V=100%）
+    OCV_MV: [3400, 3500, 3600, 3700, 3800, 3900, 3970, 4080, 4150],
+    OCV_PCT: [0, 5, 10, 21, 37, 58, 75, 90, 100],
 
     // 护理头控温与 EMS 参数（对齐 head_config.h）
     HEAT_TARGET_C: 42.0,
@@ -890,7 +890,7 @@
       // 估算当前真实负载电流
       let ma = 0;
       if (this.host.state === CONST.ST_CHARGING && this.host.chEn && !this.host.chgFull) {
-        ma = (this.phy.trueSoc < 80) ? -850 : -320; // 充电电流（负值表示充入）
+        ma = (this.phy.trueSoc < 80) ? -1100 : -350; // 5V 升压充 2S 电流（负值表示充入）
       } else if (this.host.state === CONST.ST_WORKING) {
         const hid = this.getEffectiveHeadId();
         const g = this.host.gear;
@@ -905,7 +905,7 @@
 
       // 更新真实电池端电压（OCV - 内阻压降）
       const ocv = pctToOcvMv(this.phy.trueSoc);
-      const rIntOhm = 0.085; // 2S 软包单节等效内阻
+      const rIntOhm = 0.060; // 2S1P 21700 5000mAh 单节等效内阻
       this.phy.cellMvTrue = Math.max(2800, Math.min(4220, ocv - ma * rIntOhm));
 
       // 主机 1/8 IIR 滤波
@@ -923,9 +923,9 @@
       if (this.host.cooldownS > 0) this.host.cooldownS--;
       if (this.host.settleS > 0) this.host.settleS--;
 
-      // 物理电芯真实 SOC 充放电推进（2000mAh = 7200000 mA*s）
+      // 物理电芯真实 SOC 充放电推进（4600mAh 可用 = 16560000 mA*s）
       if (!this.infiniteBat && this.phy.loadMa !== 0) {
-        const dSoc = -(this.phy.loadMa / 72000.0);
+        const dSoc = -(this.phy.loadMa / 165600.0);
         this.phy.trueSoc = Math.max(0, Math.min(100, this.phy.trueSoc + dSoc));
       }
 
@@ -973,12 +973,12 @@
           this._enterState(CONST.ST_STANDBY);
           return;
         }
-        if (!this.infiniteBat && this.phy.loadMa > 0 && this.host.fwPct > 0) {
+        if (!this.infiniteBat && this.phy.loadMa > 0 && this.host.fwPct > 1) {
           this.host.workMas += this.phy.loadMa;
-          while (this.host.workMas >= CONST.BATT_MAS_PER_PCT && this.host.fwPct > 0) {
+          while (this.host.workMas >= CONST.BATT_MAS_PER_PCT && this.host.fwPct > 1) {
             this.host.workMas -= CONST.BATT_MAS_PER_PCT;
             this.host.fwPct--;
-            if (this.host.rebaseTarget <= 100 && this.host.rebaseTarget > 0) this.host.rebaseTarget--;
+            if (this.host.rebaseTarget <= 100 && this.host.rebaseTarget > 1) this.host.rebaseTarget--;
           }
           if (this.host.rebaseTarget <= 100) {
             if (this.host.fwPct <= this.host.rebaseTarget) {
